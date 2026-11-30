@@ -1,0 +1,19 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>网BTI 统计</title>
+<style>body{font:15px/1.6 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;max-width:560px;margin:0 auto;padding:16px;background:#f3f6ec;color:#0c2a1d}h2{margin:20px 0 8px;font-size:16px}table{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden}td,th{padding:7px 10px;border-bottom:1px solid #e0e8d6;text-align:left}.b{height:8px;background:#19b85f;border-radius:4px}input,button{font:inherit;padding:8px 12px;border-radius:10px;border:1px solid #bcd;}button{background:#0a3b27;color:#d7ff3c;border:0}</style></head><body>
+<h1>网BTI 统计</h1><p>输入 STATS_KEY：<input id="k" type="password"> <button onclick="go()">查看</button></p><div id="o"></div>
+<script>
+const N={"WAPT": "教导主任", "WAPQ": "冷面收割机", "WALT": "大力抡抡侠", "WALQ": "潜水炸鱼王", "WSPT": "人形鹰眼", "WSPQ": "NPC回球机", "WSLT": "拉锯磨王", "WSLQ": "切削老六", "FAPT": "球场麦霸", "FAPQ": "出片选手", "FALT": "社群主理人", "FALQ": "打完就跑侠", "FSPT": "组局车头", "FSPQ": "球场老干部", "FSLT": "人形弹幕", "FSLQ": "鸽王之王"};
+async function go(){
+ const r=await fetch('/api/stats?key='+encodeURIComponent(document.getElementById('k').value));
+ if(!r.ok){document.getElementById('o').textContent='口令不对，或还没有数据';return}
+ const d=await r.json(),g=k=>d[k]||0,pct=(a,b)=>b?(a/b*100).toFixed(1)+'%':'-';
+ let h='<h2>漏斗</h2><table>';
+ [['打开',g('all:view')],['开始答题',g('all:start')],['答到第 6 题',g('all:q:6')],['答到第 12 题',g('all:q:12')],['答到第 18 题',g('all:q:18')],['答完 24 题',g('all:q:24')],['看到结果',g('all:finish')],['生成分享图',g('all:share')],['复制链接/话术',g('all:copy')],['使用搭子匹配',g('all:match')]].forEach(([n,v])=>h+=`<tr><td>${n}</td><td>${v}</td><td>${pct(v,g('all:start'))}</td></tr>`);
+ h+='</table><p>完成率（看到结果 / 开始答题）：'+pct(g('all:finish'),g('all:start'))+'</p><h2>球格分布</h2><table>';
+ const T=Object.keys(N).map(c=>[c,g('type:'+c)]).sort((a,b)=>b[1]-a[1]),tot=T.reduce((s,x)=>s+x[1],0)||1;
+ T.forEach(([c,v])=>h+=`<tr><td>${N[c]}<br><small>${c}</small></td><td>${v}</td><td style="width:40%"><div class="b" style="width:${v/tot*100}%"></div>${pct(v,tot)}</td></tr>`);
+ h+='</table><p>某个球格超过 15%，说明题目偏向它，需要回头调整。</p><h2>最近 7 天看到结果</h2><table>';
+ for(let i=0;i<7;i++){const t=new Date(Date.now()-i*864e5).toISOString().slice(0,10);h+=`<tr><td>${t}</td><td>${g('day:'+t+':finish')}</td></tr>`}
+ document.getElementById('o').innerHTML=h+'</table>';
+}
+</script></body></html>
