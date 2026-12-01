@@ -37,3 +37,7 @@ GitHub Pages 不能运行函数，统计会自动关闭，其他功能都正常�
 
 ## 统计记录什么
 只记录匿名次数：打开、开始、答到第 6/12/18/24 题、看到结果（含球格代码）、生成分享图、复制链接、使用搭子匹配。不记录 IP、不使用 cookie。
+
+## 自动部署（GitHub Actions）
+- 推送到 `main` 后，`pages.yml` 会发布到 GitHub Pages，`netlify.yml` 会发布到 Netlify（需要仓库 Secrets：`NETLIFY_AUTH_TOKEN`、`NETLIFY_SITE_ID`、`STATS_KEY`）。
+- 仓库里的网址是 GitHub Pages 地址；Netlify 工作流在部署前会自动把它替换成 Netlify 地址。

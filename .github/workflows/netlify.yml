@@ -1,0 +1,27 @@
+name: Deploy to Netlify
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - name: Build site for Netlify
+        run: |
+          GH_SITE=$(echo "https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}" | tr 'A-Z' 'a-z')
+          mkdir dist && cp -r index.html stats.html r og dist/
+          sed -i "s#${GH_SITE}#https://wang-bti.netlify.app#g" dist/index.html dist/r/*.html
+      - name: Deploy
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+          STATS_KEY: ${{ secrets.STATS_KEY }}
+        run: |
+          npx --yes netlify-cli env:set STATS_KEY "$STATS_KEY" --site "$NETLIFY_SITE_ID" --auth "$NETLIFY_AUTH_TOKEN" || true
+          npx --yes netlify-cli deploy --prod --dir=dist --functions=netlify/functions --site "$NETLIFY_SITE_ID" --auth "$NETLIFY_AUTH_TOKEN"
