@@ -1,0 +1,37 @@
+name: Verify live sites
+on: workflow_dispatch
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    env:
+      P: https://godot728.github.io/wang-bti
+      N: https://wang-bti.netlify.app
+      K: ${{ secrets.STATS_KEY }}
+    steps:
+      - name: "pages: home 200 + brand + og:image on github.io"
+        run: |
+          curl -fsSL "$P/" | grep -q "网BTI" && curl -fsSL "$P/" | grep -q "og:image\" content=\"$P/og/home.png"
+      - name: "pages: og/home.png is a real PNG"
+        run: |
+          curl -fsSL "$P/og/home.png" -o h.png && [ $(stat -c%s h.png) -gt 10000 ] && file h.png | grep -q PNG
+      - name: "pages: all 16 landing pages 200 with per-type title"
+        run: |
+          for c in WAPT WAPQ WALT WALQ WSPT WSPQ WSLT WSLQ FAPT FAPQ FALT FALQ FSPT FSPQ FSLT FSLQ; do curl -fsSL "$P/r/$c.html" | grep -q "og:image\" content=\"$P/og/$c.png" || exit 1; curl -fsSL -o /dev/null "$P/og/$c.png" || exit 1; done
+      - name: "netlify: home 200 no redirect no login wall"
+        run: |
+          [ "$(curl -s -o /dev/null -w "%{http_code} %{num_redirects}" "$N/")" = "200 0" ] && curl -fsSL "$N/" | grep -q "og:image\" content=\"$N/og/home.png"
+      - name: "netlify: all 16 landing pages + og images"
+        run: |
+          for c in WAPT WAPQ WALT WALQ WSPT WSPQ WSLT WSLQ FAPT FAPQ FALT FALQ FSPT FSPQ FSLT FSLQ; do curl -fsSL "$N/r/$c.html" | grep -q "og:image\" content=\"$N/og/$c.png" || exit 1; curl -fsSL -o /dev/null "$N/og/$c.png" || exit 1; done
+      - name: "netlify: track endpoint accepts a real view event"
+        run: |
+          curl -fsS -X POST "$N/api/track" -H "Content-Type: text/plain" -d '{"e":"view","c":"verify"}' | grep -q ok
+      - name: "netlify: stats refuses wrong key (403)"
+        run: |
+          [ "$(curl -s -o /dev/null -w "%{http_code}" "$N/api/stats?key=wrong")" = 403 ]
+      - name: "netlify: stats with key returns counts incl all:view"
+        run: |
+          sleep 3; curl -fsS "$N/api/stats?key=$K" | grep -q "\"all:view\""
+      - name: "netlify: stats.html page is served"
+        run: |
+          curl -fsSL "$N/stats.html" | grep -q "网BTI 统计"
