@@ -2,7 +2,7 @@
 <style>body{font:15px/1.6 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;max-width:560px;margin:0 auto;padding:16px;background:#f3f6ec;color:#0c2a1d}h2{margin:20px 0 8px;font-size:16px}table{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden}td,th{padding:7px 10px;border-bottom:1px solid #e0e8d6;text-align:left}.b{height:8px;background:#19b85f;border-radius:4px}input,button{font:inherit;padding:8px 12px;border-radius:10px;border:1px solid #bcd;}button{background:#0a3b27;color:#d7ff3c;border:0}</style></head><body>
 <h1>网BTI 统计</h1><p>输入 STATS_KEY：<input id="k" type="password"> <button onclick="go()">查看</button></p><div id="o"></div>
 <script>
-const N={"WAPT": "教导主任", "WAPQ": "冷面收割机", "WALT": "大力抡抡侠", "WALQ": "潜水炸鱼王", "WSPT": "人形鹰眼", "WSPQ": "NPC回球机", "WSLT": "拉锯磨王", "WSLQ": "切削老六", "FAPT": "球场麦霸", "FAPQ": "出片选手", "FALT": "社群主理人", "FALQ": "打完就跑侠", "FSPT": "组局车头", "FSPQ": "球场老干部", "FSLT": "人形弹幕", "FSLQ": "鸽王之王"};
+const N={"WAPT": "教导主任", "WAPQ": "冷面收割机", "WALT": "大力抡抡侠", "WALQ": "潜水炸鱼王", "WSPT": "人形鹰眼", "WSPQ": "NPC回球机", "WSLT": "拉锯磨王", "WSLQ": "切削老六", "FAPT": "球场麦霸", "FAPQ": "出片选手", "FALT": "社群主理人", "FALQ": "打完就跑侠", "FSPT": "组局车头", "FSPQ": "球场老干部", "FSLT": "人形弹幕", "FSLQ": "球场闪现客"};
 async function go(){
  const r=await fetch('/api/stats?key='+encodeURIComponent(document.getElementById('k').value));
  if(!r.ok){document.getElementById('o').textContent='口令不对，或还没有数据';return}
