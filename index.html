@@ -186,31 +186,34 @@ const QA=[[
 ['双打输了关键分，你会？','和搭档复盘战术','说声没事，继续','笑着说“下一分开心打”','WAPT WSPT','FSLT FSPQ'],
 ['比分有分歧时，你会？','当场确认，重打一分','看情况再说','算了，开心最重要','WSPT','FSPQ FSLT'],
 ['对面只想轻松挥拍，你？','有点失望，想换人','配合他的节奏','正好，开心就行','WAPQ WALQ','FSPQ FALQ'],
-['球包一打开，最先翻出来的是？','手表和计分本','水和毛巾','手机，先拍张照','WAPQ WSPT WSLQ','FAPQ'],
+['打球时，你有多想留点照片或视频？','经常特意留一段','碰到想留的才拍','通常只打球，不特意拍','FAPQ',''],
 ['对方说“再来一盘”，你？','来，扳回这一盘','看时间','算了，该吃饭了','WSLT WALQ','FAPT FSLT']],[
 ['关键分来了，你会？','大力一拍赌一把','看比分再决定','多拉几拍等失误','WALT FAPT','WSLT WSPQ'],
 ['双打里，你更常？','站网前，主动拦截','看球路灵活换位','站底线，稳稳配合','WAPQ WALT FAPT','WSPQ FSPQ WSLT'],
-['你最得意的是哪一拍？','发球或正手大招','都还凑合','稳定的反手防守','WALT FAPQ','WSPQ WSPT'],
-['遇到更强的对手，你会？','大力进攻，拼一把','先找他的弱点','切削放小球，打乱他','WALQ WALT','WSLQ'],
+['你最得意的是哪一拍？','发球或正手大招','都还凑合','稳定的反手防守','WALT','WSPQ WSPT'],
+['正常对拉时，你会刻意用切削或放小球变节奏吗？','很少，通常沿用原来的球路','有机会才试','经常，想换个节奏','', 'WSLQ'],
 ['场地只剩最后 10 分钟，你会？','抓紧抢攻，把这盘打完','看比分再定','慢慢拉，拉到时间到','WAPQ FALQ','WSLT FSPQ'],
 ['上场前，你更常？','直接开打，不热身','简单活动一下','认真热身拉伸','FALQ WAPQ','FSPQ FSPT']],[
 ['约球时间通常怎么定？','提前几天就定好','前一两天确认','当天临时拉人','FSPT WAPQ','WALT WSLT'],
 ['场地谁来订？','我来订场','大家轮流订','有人订我就来','FSPT WAPT','FALQ WALQ'],
 ['双打缺一个人，你会？','提前订好替补','先看群里有没有人','现场再找，三缺一也打','FSPT WAPT','FALT FALQ FSLQ'],
-['约好的球，当天有点累，你？','还是准时去','看状态决定','先问能不能改天','WAPQ WSPQ','FSLQ FALQ'],
+['今天临时空出两小时，想打球，你会？','通常还是提前约另一天','看今天有没有合适的局','直接问一句“今晚有球吗？”','WAPQ FSPT','FSLQ'],
 ['群里有人接龙，你更常？','第一时间报名','看缘分','平时潜水，有局才冒泡','WAPT FAPT','WALQ FALQ'],
 ['打完球，下次怎么约？','当场定好下周','回头再约','下次再说，随缘','FSPT FSPQ','FALQ FSLQ']],[
 ['烈日下换边，大家都在喘气，你会？','找人吐槽天气和对手','看有没有人先开口','安静喝水，看着球网发呆','FSLT FALT','WSPQ FSPQ'],
-['打双打时，你通常怎么跟搭档沟通？','经常主动开口提醒','有需要才说一声','大多靠手势或默契','FAPT WAPT','WSPQ FSPQ WAPQ'],
-['自己失误了，你会？','自嘲或大喊一声','摇摇头继续','默不作声回位','FAPT WALT','WAPQ WSLQ'],
+['换边休息时，大家都没说话，你通常会？','主动找个话题聊','别人开口的话就接两句','安静喝水，等下一局','FSLT FALT','WSPQ FSPQ WAPQ'],
+['击球时，你通常会发出能听见的声音吗？','经常出声','偶尔出声','基本不出声','FAPT WALT','WAPQ WSLQ'],
 ['球友打得很一般，你会？','热情指导两句','看他需不需要','默默陪他打','WAPT WSPT','FSPQ WSPQ'],
-['认识新球友，你会？','当场拉进群','加个好友就好','打完各回各家','FALT FSPT','FALQ FAPQ'],
+['认识新球友，你会？','当场拉进群','加个好友就好','打完各回各家','FALT FSPT','FALQ'],
 ['球场上你更像？','边打边聊','偶尔聊两句','话少，专注比分','FSLT FAPT','WAPQ WSPQ']]];
 const Q=[];for(let j=0;j<6;j++)for(let a=0;a<4;a++)Q.push(QA[a][j]);
 const N=Q.length;
 const CODES=Object.keys(TY);
 const IS_POS=Object.fromEntries(CODES.map(c=>[c,AX.map((x,i)=>c[i]===x[0])]));
 const SIGN=[1,0,-1];
+// Signature-only items must not move the four core dimensions.
+const SIGNATURE_ONLY=new Set([13,16]);
+const axisVote=(i,k)=>SIGNATURE_ONLY.has(i)?0:SIGN[k];
 const TAGS=Q.map(q=>[(q[4]||'').split(' '),[],(q[5]||'').split(' ')]);
 const REM=Array.from({length:N+1},(_,i)=>AX.map((_,a)=>Q.map((_,j)=>j).filter(j=>j>=i&&j%4===a)));
 const fits=(positive,s)=>positive?s>-2:s<2;
@@ -223,7 +226,7 @@ function futureBounds(at,rival,leader,a){
  for(const j of REM[at][a]){
    const next=new Map();
    for(const [d,score] of states)for(let k=0;k<3;k++){
-     const sum=d+SIGN[k];
+     const sum=d+axisVote(j,k);
      const val=score+300*(Number(TAGS[j][k].includes(rival))-Number(TAGS[j][k].includes(leader)));
      next.set(sum,Math.max(val,next.get(sum)??-Infinity));
    }
@@ -271,12 +274,12 @@ function exactTail(at,leader){
  function all(i){
   if(i===N)return resolve()===leader;
   for(let k=0;k<3;k++){
-   sc[i%4]+=SIGN[k];
+   sc[i%4]+=axisVote(i,k);
    const tags=TAGS[i][k].filter(Boolean);
    for(const c of tags)sgv[c]=(sgv[c]||0)+1;
    const same=all(i+1);
    for(const c of tags)sgv[c]--;
-   sc[i%4]-=SIGN[k];
+   sc[i%4]-=axisVote(i,k);
    if(!same)return false;
   }
   return true;
@@ -319,7 +322,7 @@ function resolve(){
  return best;
 }
 function addAns(i,k){
- const a=i%4,q=Q[i],v=k==0?1:k==2?-1:0;sc[a]+=v;
+ const a=i%4,q=Q[i],v=SIGN[k];sc[a]+=axisVote(i,k);
  if(v)(q[v>0?4:5]||'').split(' ').filter(Boolean).forEach(c=>{sgv[c]=(sgv[c]||0)+1;(hits[c]=hits[c]||[]).push(q[0].replace(/？$/,'')+'：'+q[v>0?1:3])});
 }
 function replay(){sc=[0,0,0,0];sgv={};hits={};ans.forEach((k,i)=>addAns(i,k))}
@@ -431,7 +434,8 @@ function match(){
  <button class="btn ghost" onclick="go('quiz')">还没测过？先测我的球格</button>`;
 }
 // Opt-in-capable quick route. It examines omitted answers, not user data.
-const QUICK_CORE=16, QUICK_CAP=18;
+const QUICK_ORDER=[0,1,2,3,4,5,6,7,8,9,10,11,16,12,13,14];
+const QUICK_CORE=QUICK_ORDER.length, QUICK_CAP=18;
 const Q_TAG_I=TAGS.map(v=>v.map(tags=>tags.map(t=>CODES.indexOf(t)).filter(i=>i>=0)));
 const Q_SIDES=CODES.map(c=>IS_POS[c]);
 let quick=null;
@@ -439,13 +443,13 @@ function quickAnalysis(entries){
  const fixed=new Map(entries), rest=Q.map((_,i)=>i).filter(i=>!fixed.has(i));
  const ss=[0,0,0,0], tags=new Int16Array(CODES.length);
  function apply(j,k,d){
-  ss[j%4]+=d*SIGN[k];
+  ss[j%4]+=d*axisVote(j,k);
   for(const x of Q_TAG_I[j][k]) tags[x]+=d;
  }
  for(const [j,k] of entries)apply(j,k,1);
  const weights=rest.map(j=>{
   const c=[1.5,1.5,1.5];
-  for(const [i,k] of entries)if(i%4===j%4)c[k]++;
+  for(const [i,k] of entries)if(!SIGNATURE_ONLY.has(i)&&!SIGNATURE_ONLY.has(j)&&i%4===j%4)c[k]++;
   const z=c[0]+c[1]+c[2];return c.map(x=>x/z);
  });
  const dist=new Float64Array(CODES.length), branches=rest.map(()=>Array.from({length:3},()=>new Float64Array(CODES.length))), chosen=new Int8Array(rest.length);
@@ -492,7 +496,7 @@ function quickMove(){
   const already=new Set(q.rows.map(r=>r[0]));
   q.next=Q.findIndex((_,i)=>!already.has(i));
   if(q.next<0){q.pred=quickAnalysis(q.rows);if(q.previous?.code===q.pred.code){q.bonus=q.previous.bonus;quickResult();return}q.stage='bonus';q.bonus=[]}
- }else if(n<QUICK_CORE){q.next=n;}
+ }else if(n<QUICK_CORE){q.next=QUICK_ORDER[n];}
  else{
   q.pred=quickAnalysis(q.rows);
   if(!q.pred.alt||n>=QUICK_CAP){q.stage='bonus';q.bonus=[]}
