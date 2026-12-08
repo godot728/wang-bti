@@ -208,6 +208,81 @@ const QA=[[
 ['球场上你更像？','边打边聊','偶尔聊两句','话少，专注比分','FSLT FAPT','WAPQ WSPQ']]];
 const Q=[];for(let j=0;j<6;j++)for(let a=0;a<4;a++)Q.push(QA[a][j]);
 const N=Q.length;
+const CODES=Object.keys(TY);
+const IS_POS=Object.fromEntries(CODES.map(c=>[c,AX.map((x,i)=>c[i]===x[0])]));
+const SIGN=[1,0,-1];
+const TAGS=Q.map(q=>[(q[4]||'').split(' '),[],(q[5]||'').split(' ')]);
+const REM=Array.from({length:N+1},(_,i)=>AX.map((_,a)=>Q.map((_,j)=>j).filter(j=>j>=i&&j%4===a)));
+const fits=(positive,s)=>positive?s>-2:s<2;
+const BOUNDS=Array.from({length:N+1},()=>new Map());
+
+function futureBounds(at,rival,leader,a){
+ const cache=BOUNDS[at],key=rival+leader+a;
+ if(cache.has(key))return cache.get(key);
+ let states=new Map([[0,0]]);
+ for(const j of REM[at][a]){
+   const next=new Map();
+   for(const [d,score] of states)for(let k=0;k<3;k++){
+     const sum=d+SIGN[k];
+     const val=score+300*(Number(TAGS[j][k].includes(rival))-Number(TAGS[j][k].includes(leader)));
+     next.set(sum,Math.max(val,next.get(sum)??-Infinity));
+   }
+   states=next;
+ }
+ const bounds=[...states];
+ cache.set(key,bounds);
+ return bounds;
+}
+
+// Every future choice contributes to exactly one axis. For each challenger,
+// independently maximize its score advantage on each axis, keeping only
+// final axis totals that let the challenger through the original strong-axis
+// filter. If the provisional leader survives every eligible completion and
+// no rival can tie or beat it, asking the remaining questions cannot affect
+// the four-letter result. Two original strength questions still follow.
+function guaranteedType(at){
+ if(at===N)return resolve();
+ const leader=resolve(), tail=REM[at], pos=IS_POS[leader];
+ if(!pos||tail.some((r,a)=>!fits(pos[a],sc[a]+(pos[a]?-1:1)*r.length)))return '';
+ for(const rival of CODES){
+  if(rival===leader)continue;
+  const side=IS_POS[rival];
+  if(tail.some((r,a)=>!fits(side[a],sc[a]+(side[a]?1:-1)*r.length)))continue;
+  let advantage=300*((sgv[rival]||0)-(sgv[leader]||0));
+  for(let a=0;a<AX.length;a++){
+   const coefficient=100*(Number(side[a])-Number(pos[a]))*2;
+   const bias=Number(pos[a])-Number(side[a]);
+   let max=-Infinity;
+   for(const [d,score] of futureBounds(at,rival,leader,a))if(fits(side[a],sc[a]+d))
+    max=Math.max(max,score+coefficient*(sc[a]+d)+bias);
+   advantage+=max;
+  }
+  // Treat an integer tie as unresolved (original float evaluation has
+  // legacy order and roundoff tie breaks; never infer which rival wins it).
+  if(advantage>=0)return at>=N-4?exactTail(at,leader):'';
+ }
+ return leader;
+}
+function exactTail(at,leader){
+ // Optional small-tail check on exact legacy arithmetic. Temporary scoring
+ // uses local copies and never touches actually chosen answer explanations.
+ const savedSc=sc,savedSgv=sgv;
+ sc=sc.slice();sgv={...sgv};
+ function all(i){
+  if(i===N)return resolve()===leader;
+  for(let k=0;k<3;k++){
+   sc[i%4]+=SIGN[k];
+   const tags=TAGS[i][k].filter(Boolean);
+   for(const c of tags)sgv[c]=(sgv[c]||0)+1;
+   const same=all(i+1);
+   for(const c of tags)sgv[c]--;
+   sc[i%4]-=SIGN[k];
+   if(!same)return false;
+  }
+  return true;
+ }
+ try{return all(at)?leader:''}finally{sc=savedSc;sgv=savedSgv}
+}
 const AXN=['目的','打法','约球','场上'];
 const BALL=s=>`<svg width="${s}" height="${s}" viewBox="0 0 32 32"><circle cx="16" cy="16" r="15" fill="#fff"/><path d="M4 8c8 3 8 13 0 16M28 8c-8 3-8 13 0 16" stroke="#19b85f" stroke-width="2.4" fill="none"/></svg>`;
 const COURT='<svg class="court" viewBox="0 0 300 400" preserveAspectRatio="none"><g fill="none" stroke="rgba(255,255,255,.1)" stroke-width="1.5"><rect x="24" y="20" width="252" height="360"/><line x1="24" y1="200" x2="276" y2="200"/><line x1="56" y1="20" x2="56" y2="380"/><line x1="244" y1="20" x2="244" y2="380"/><line x1="56" y1="110" x2="244" y2="110"/><line x1="56" y1="290" x2="244" y2="290"/><line x1="150" y1="110" x2="150" y2="290"/></g></svg>';
@@ -224,14 +299,14 @@ function tabs(){return `<div class="top"><div class="logo">${BALL(30)}<b>网<i>B
 function go(t){tab=t;if(ph=='reveal')ph='done';if(t=='quiz'){qi=0;home()}else{track('match');match()}}
 function home(){
  const o=ld(),ks=Object.keys(TY),n=ks.filter(k=>o[k]).length;
- app.innerHTML=tabs()+`<div class="card hero">${COURT}${BALL(72)}<h1 style="font-size:34px;margin-top:14px">你是哪种球格？</h1><p class="sub">${N+2} 题 · 16 种球格 · 2.0–4.0 强度<br>约球之前，先看看对方是哪一种</p><button class="btn lime" onclick="start()">开始测试</button></div>
+ app.innerHTML=tabs()+`<div class="card hero">${COURT}${BALL(72)}<h1 style="font-size:34px;margin-top:14px">你是哪种球格？</h1><p class="sub">最多 ${N+2} 题 · 16 种球格 · 2.0–4.0 强度<br>球格已确定就进入加试，不用做完所有题</p><button class="btn lime" onclick="start()">开始测试</button></div>
  <div class="card"><h2>约球三大错位</h2><div class="li"><i class="ltr">01</i><span>约定的松紧不一样：有人提前三天，有人当天再说</span></div><div class="li"><i class="ltr">02</i><span>目的不一样：有人想认真对抗，有人想轻松聊天</span></div><div class="li"><i class="ltr">03</i><span>球路不一样：猛攻、变化球、长相持，各有各的节奏</span></div></div>
  <div class="card"><h2>球格图鉴 · 已解锁 ${n} / 16</h2><div class="dex">${ks.map(k=>o[k]?`<div class="gcell" onclick="vw='dex';have=false;deg=${o[k]};result('${k}')">${ic(k,54)}<span>${TY[k][1]}</span></div>`:`<div class="gcell lock" onclick="toast('测一测才能解锁')">${ic(k,54)}<span>???</span></div>`).join('')}</div><div class="sub" style="margin-top:8px">每个球格都藏着专属加试题。换个状态再测一次，说不定会解锁另一个。</div></div>`;
 }
 function start(){tab='quiz';sc=[0,0,0,0];sgv={};hits={};ans=[];bAns=[];ph='main';qi=0;have=false;track('start');ask()}
 function ask(){
- const b=ph=='bonus',q=b?[TQ[code][bi],'经常','偶尔','几乎不']:Q[qi],tot=N+2,i=b?N+bi+1:qi+1;
- app.innerHTML=tabs()+`<div class="prog"><i style="width:${(i-1)/tot*100}%"></i></div><div class="card"><div class="qn"><b>${String(i).padStart(2,'0')}</b> / ${tot}${b?'<span class="qtag">加试题</span>':''}</div><h2 style="font-size:19px;margin:6px 0 4px">${q[0]}</h2>${['A','B','C'].map((l,k)=>`<button class="opt" onclick="pick(${k})"><i>${l}</i>${q[k+1]}</button>`).join('')}${i>1?'<button class="back" onclick="back()">‹ 上一题</button>':''}</div>`;
+ const b=ph=='bonus',q=b?[TQ[code][bi],'经常','偶尔','几乎不']:Q[qi],tot=b?qi+2:N+2,i=b?qi+bi+1:qi+1,step=b?`${bi+1} / 2`:`第 ${i} 题 · 主测最多 ${N} 题`;
+ app.innerHTML=tabs()+`<div class="prog"><i style="width:${(i-1)/tot*100}%"></i></div><div class="card"><div class="qn"><b>${step}</b>${b?'<span class="qtag">加试题</span>':''}</div><h2 style="font-size:19px;margin:6px 0 4px">${q[0]}</h2>${['A','B','C'].map((l,k)=>`<button class="opt" onclick="pick(${k})"><i>${l}</i>${q[k+1]}</button>`).join('')}${i>1?'<button class="back" onclick="back()">‹ 上一题</button>':''}</div>`;
 }
 function resolve(){
  let best='',top=-1e9;
@@ -249,15 +324,16 @@ function addAns(i,k){
 }
 function replay(){sc=[0,0,0,0];sgv={};hits={};ans.forEach((k,i)=>addAns(i,k))}
 function back(){
- if(ph=='bonus'){if(bi>0){bi--;bs-=2-bAns.pop()}else{ph='main';ans.pop();replay();qi=N-1}}
+ if(ph=='bonus'){if(bi>0){bi--;bs-=2-bAns.pop()}else{ph='main';ans.pop();replay();qi=ans.length}}
  else if(qi>0){qi--;ans.pop();replay()}
  ask();
 }
 function pick(k){
  if(ph=='bonus'){bAns.push(k);bs+=2-k;bi++;if(bi<2)ask();else reveal();return}
  addAns(qi,k);ans.push(k);qi++;
- if(qi%6==0&&qi<N)track('q',String(qi));
- if(qi<N)ask();else{track('q',String(N));code=resolve();ph='bonus';bi=0;bs=0;bAns=[];ask()}
+ const locked=guaranteedType(qi);
+ if(qi%6==0||locked)track('q',String(qi));
+ if(!locked)ask();else{code=locked;ph='bonus';bi=0;bs=0;bAns=[];ask()}
 }
 function reveal(){
  finish(true);
@@ -282,15 +358,17 @@ function explain(a,b){
 function result(code){
  const t=TY[code],dn=deg.toFixed(1),di=Math.round((deg-2)*2),pn=flip(code,[1]),ex=explain(code.split(''),pn.split(''));
  const lab={mine:'你的网球球格',friend:'TA 的网球球格',dex:'球格图鉴'}[vw];
- const bars=have?AX.map((x,k)=>`<div class="bar"><span>${x[2]}</span><div><i style="width:${(sc[k]+4)/8*100}%"></i></div><span>${x[3]}</span></div>`).join(''):'';
+ const full=have&&qi===N;
+ const bars=full?AX.map((x,k)=>`<div class="bar"><span>${x[2]}</span><div><i style="width:${Math.min(1,Math.max(0,(sc[k]+4)/8))*100}%"></i></div><span>${x[3]}</span></div>`).join(''):'';
  const hit=have?(hits[code]||[]):[];
- const weak=have?[0,1,2,3].filter(k=>Math.abs(sc[k])<=1).slice(0,2):[];
+ const weak=full?[0,1,2,3].filter(k=>Math.abs(sc[k])<=1).slice(0,2):[];
  const xr=r=>`<div class="xr"><span><b>${r[0]}</b>　${r[3]}</span><i>${r[1]}/${r[2]}</i></div>`;
  const btn=have?`<button class="btn" onclick="poster('${code}')">分享结果图 + 测试链接</button><button class="btn ghost" onclick="me='${code}'.split('');go('match')">测测我和 TA 合不合</button><button class="btn ghost" onclick="start()">再测一次</button>`:`<button class="btn" onclick="start()">我也来测</button><button class="btn ghost" onclick="ta='${code}'.split('');go('match')">测测我和 TA 合不合</button>`;
  app.innerHTML=tabs()+`<div class="card hero">${COURT}<div class="stamp">网BTI<br>认证</div><div class="sub">${lab}</div><div class="mascot">${ic(code,118)}</div><div class="codep">${code.split('').join(' ')}</div><div class="deg">${dn}<small>级</small></div><h1>${t[1]}</h1><p style="margin:0 0 4px">${t[2]}</p><span class="chip">${TR[code]} · ${DG[di]}</span>
  <div class="tiers">${DG.map((d,i)=>i==di?`<b>${(2+i*.5).toFixed(1)} ${d}</b>`:`<span>${(2+i*.5).toFixed(1)} ${d}</span>`).join('')}</div>${bars}
  <div class="sub" style="margin-top:10px;font-size:12px">数字是“${TR[code]}”的强度，${have?'由 2 道加试题得出，':''}和球技水平无关</div></div>
- ${have?`<div class="card"><h2>为什么是${t[1]}</h2><div class="li"><i class="ltr">骨架</i><div>${AX.map((x,k)=>`${AXN[k]}${Math.abs(sc[k])>=2?'明显偏':'略偏'}${code[k]==x[0]?x[2]:x[3]}`).join('；')}</div></div><div class="li"><i class="ltr">招牌</i><div>${hit.length?`你有 ${hit.length} 次选了它的招牌选项：<br>${hit.slice(0,3).map(h=>'· '+h).join('<br>')}`:'这次没有选中它的招牌选项，主要由四个维度的偏向决定。'}</div></div></div>`:''}
+ ${have&&!full?`<div class="card"><h2>为什么提前进入加试？</h2><p>已答 ${qi} 道主测题；剩余题无论怎么选，都不会改变这次的球格。强度仍由两道专属加试题计算。</p>${hit.length?`<div class="sub">已选中的招牌动作：<br>${hit.slice(0,3).map(h=>'· '+h).join('<br>')}</div>`:''}</div>`:''}
+ ${full?`<div class="card"><h2>为什么是${t[1]}</h2><div class="li"><i class="ltr">骨架</i><div>${AX.map((x,k)=>`${AXN[k]}${Math.abs(sc[k])>=2?'明显偏':'略偏'}${code[k]==x[0]?x[2]:x[3]}`).join('；')}</div></div><div class="li"><i class="ltr">招牌</i><div>${hit.length?`你有 ${hit.length} 次选了它的招牌选项：<br>${hit.slice(0,3).map(h=>'· '+h).join('<br>')}`:'这次没有选中它的招牌选项，主要由四个维度的偏向决定。'}</div></div></div>`:''}
  <div class="card"><h2>球友怎么评价${have?'你':' TA'}</h2><div class="quote">${t[5]}</div></div>
  ${t[6]?`<div class="card"><h2>球圈黑话</h2><div style="font-size:15px">${t[6]}</div></div>`:''}
  <div class="card"><h2>约球说明书</h2>${code.split('').map(l=>`<div class="li"><i class="ltr">${l}</i><div><b>${ROLE[l]}</b>　${LT[l]}</div></div>`).join('')}<div class="warn"><b>约球偏好</b>　${t[3]}</div><div class="warn tip"><b>约前对齐</b>　${t[4]}</div></div>
@@ -328,7 +406,7 @@ function drawP(code,im){
  c.fillStyle='rgba(255,255,255,.85)';c.font='26px '+F;c.fillText(TR[code]+' · '+DG[di],W/2,584);
  c.fillStyle='#fff';c.font='bold 60px '+F;c.fillText(t[1],W/2,664);
  c.fillStyle='rgba(255,255,255,.85)';c.font='27px '+F;wrap(c,t[2],W/2,718,560,38);
- if(have)AX.forEach((x,k)=>{const y=800+k*36;c.font='21px '+F;c.fillStyle='#fff';c.textAlign='left';c.fillText(x[2],80,y);c.textAlign='right';c.fillText(x[3],W-80,y);c.fillStyle='rgba(255,255,255,.2)';c.fillRect(230,y-14,290,12);c.fillStyle='#d7ff3c';c.fillRect(230,y-14,290*(sc[k]+4)/8,12)});
+ if(have&&qi===N)AX.forEach((x,k)=>{const y=800+k*36;c.font='21px '+F;c.fillStyle='#fff';c.textAlign='left';c.fillText(x[2],80,y);c.textAlign='right';c.fillText(x[3],W-80,y);c.fillStyle='rgba(255,255,255,.2)';c.fillRect(230,y-14,290,12);c.fillStyle='#d7ff3c';c.fillRect(230,y-14,290*Math.min(1,Math.max(0,(sc[k]+4)/8)),12)});
  c.textAlign='center';c.fillStyle='#d7ff3c';c.font='bold 22px '+F;c.fillText('我的邀约话术',W/2,956);
  c.fillStyle='#fff';c.font='24px '+F;wrap(c,INV[code],W/2,994,650,33);
  c.fillStyle='#f3f6ec';c.fillRect(0,1060,W,280);
