@@ -299,11 +299,7 @@ function tabs(){return `<div class="top"><div class="logo">${BALL(30)}<b>网<i>B
 function go(t){tab=t;if(ph=='reveal')ph='done';if(t=='quiz'){qi=0;home()}else{track('match');match()}}
 function home(){
  const o=ld(),ks=Object.keys(TY),n=ks.filter(k=>o[k]).length;
- const quickLanding=/(?:^\?|&)mode=quick(?:&|$)/.test(location.search||'');
- const bq=(cls)=>'<button class="btn '+cls+'" '+(cls==='ghost'?'style="color:white;border-color:#82a594" ':'')+'onclick="startQuick()">开始快测 · 最多 20 题</button>';
- const bf=(cls)=>'<button class="btn '+cls+'" '+(cls==='ghost'?'style="color:white;border-color:#82a594" ':'')+'onclick="start()">做完整版 · 最多 26 题</button>';
-
- app.innerHTML=tabs()+`<div class="card hero">${COURT}${BALL(72)}<h1 style="font-size:34px;margin-top:14px">你是哪种球格？</h1><p class="sub">16 种球格 · 先测打球习惯，再约下一场<br>快测可能给两个候选，完整版保留原判法</p>${quickLanding?bq("lime")+bf("ghost"):bf("lime")+bq("ghost")}</div>
+ app.innerHTML=tabs()+`<div class="card hero">${COURT}${BALL(72)}<h1 style="font-size:34px;margin-top:14px">你是哪种球格？</h1><p class="sub">16 种球格 · 先测打球习惯，再约下一场<br>快测可能给两个候选，完整版保留原判法</p><button class="btn lime" onclick="startQuick()">开始测试 · 18–20 题</button><button class="back" style="color:#d2e5d7;margin:10px auto 0;font-size:13px;display:block" onclick="start()">想做完整测试？</button></div>
  <div class="card"><h2>约球三大错位</h2><div class="li"><i class="ltr">01</i><span>约定的松紧不一样：有人提前三天，有人当天再说</span></div><div class="li"><i class="ltr">02</i><span>目的不一样：有人想认真对抗，有人想轻松聊天</span></div><div class="li"><i class="ltr">03</i><span>球路不一样：猛攻、变化球、长相持，各有各的节奏</span></div></div>
  <div class="card"><h2>球格图鉴 · 已解锁 ${n} / 16</h2><div class="dex">${ks.map(k=>o[k]?`<div class="gcell" onclick="vw='dex';have=false;deg=${o[k]};result('${k}')">${ic(k,54)}<span>${TY[k][1]}</span></div>`:`<div class="gcell lock" onclick="toast('测一测才能解锁')">${ic(k,54)}<span>???</span></div>`).join('')}</div><div class="sub" style="margin-top:8px">每个球格都藏着专属加试题。换个状态再测一次，说不定会解锁另一个。</div></div>`;
 }
