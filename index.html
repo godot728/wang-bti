@@ -299,7 +299,11 @@ function tabs(){return `<div class="top"><div class="logo">${BALL(30)}<b>网<i>B
 function go(t){tab=t;if(ph=='reveal')ph='done';if(t=='quiz'){qi=0;home()}else{track('match');match()}}
 function home(){
  const o=ld(),ks=Object.keys(TY),n=ks.filter(k=>o[k]).length;
- app.innerHTML=tabs()+`<div class="card hero">${COURT}${BALL(72)}<h1 style="font-size:34px;margin-top:14px">你是哪种球格？</h1><p class="sub">最多 ${N+2} 题 · 16 种球格 · 2.0–4.0 强度<br>球格已确定就进入加试，不用做完所有题</p><button class="btn lime" onclick="start()">开始测试</button></div>
+ const quickLanding=/(?:^\?|&)mode=quick(?:&|$)/.test(location.search||'');
+ const bq=(cls)=>'<button class="btn '+cls+'" '+(cls==='ghost'?'style="color:white;border-color:#82a594" ':'')+'onclick="startQuick()">开始快测 · 最多 20 题</button>';
+ const bf=(cls)=>'<button class="btn '+cls+'" '+(cls==='ghost'?'style="color:white;border-color:#82a594" ':'')+'onclick="start()">做完整版 · 最多 26 题</button>';
+
+ app.innerHTML=tabs()+`<div class="card hero">${COURT}${BALL(72)}<h1 style="font-size:34px;margin-top:14px">你是哪种球格？</h1><p class="sub">16 种球格 · 先测打球习惯，再约下一场<br>快测可能给两个候选，完整版保留原判法</p>${quickLanding?bq("lime")+bf("ghost"):bf("lime")+bq("ghost")}</div>
  <div class="card"><h2>约球三大错位</h2><div class="li"><i class="ltr">01</i><span>约定的松紧不一样：有人提前三天，有人当天再说</span></div><div class="li"><i class="ltr">02</i><span>目的不一样：有人想认真对抗，有人想轻松聊天</span></div><div class="li"><i class="ltr">03</i><span>球路不一样：猛攻、变化球、长相持，各有各的节奏</span></div></div>
  <div class="card"><h2>球格图鉴 · 已解锁 ${n} / 16</h2><div class="dex">${ks.map(k=>o[k]?`<div class="gcell" onclick="vw='dex';have=false;deg=${o[k]};result('${k}')">${ic(k,54)}<span>${TY[k][1]}</span></div>`:`<div class="gcell lock" onclick="toast('测一测才能解锁')">${ic(k,54)}<span>???</span></div>`).join('')}</div><div class="sub" style="margin-top:8px">每个球格都藏着专属加试题。换个状态再测一次，说不定会解锁另一个。</div></div>`;
 }
@@ -430,6 +434,122 @@ function match(){
  <div class="card"><div class="sub" style="text-align:center">搭子匹配度</div><div class="ring" style="--p:${s}"><span>${s}%</span></div><p style="text-align:center;font-weight:800;margin:0 0 10px">${v}</p>${R.map(r=>`<div class="xr"><span><b>${r[0]}</b>　${r[3]}</span><i>${r[1]}/${r[2]}</i></div>`).join('')}<div class="sub" style="margin-top:6px">规则：目的 30 分、约球习惯 30 分、打法 20 分、场上 20 分。仅供娱乐，不代表真实合拍程度。</div></div>
  <button class="btn ghost" onclick="go('quiz')">还没测过？先测我的球格</button>`;
 }
+// Opt-in-capable quick route. It examines omitted answers, not user data.
+const QUICK_CORE=16, QUICK_CAP=18;
+const Q_TAG_I=TAGS.map(v=>v.map(tags=>tags.map(t=>CODES.indexOf(t)).filter(i=>i>=0)));
+const Q_SIDES=CODES.map(c=>IS_POS[c]);
+let quick=null;
+function quickAnalysis(entries){
+ const fixed=new Map(entries), rest=Q.map((_,i)=>i).filter(i=>!fixed.has(i));
+ const ss=[0,0,0,0], tags=new Int16Array(CODES.length);
+ function apply(j,k,d){
+  ss[j%4]+=d*SIGN[k];
+  for(const x of Q_TAG_I[j][k]) tags[x]+=d;
+ }
+ for(const [j,k] of entries)apply(j,k,1);
+ const weights=rest.map(j=>{
+  const c=[1.5,1.5,1.5];
+  for(const [i,k] of entries)if(i%4===j%4)c[k]++;
+  const z=c[0]+c[1]+c[2];return c.map(x=>x/z);
+ });
+ const dist=new Float64Array(CODES.length), branches=rest.map(()=>Array.from({length:3},()=>new Float64Array(CODES.length))), chosen=new Int8Array(rest.length);
+ const reachable=new Set();
+ function visit(i,w){
+  if(i===rest.length){
+   let best=-Infinity,index=0;
+   for(let x=0;x<CODES.length;x++){
+    let l=0,ok=true;
+    for(let a=0;a<4;a++){
+     const f=Q_SIDES[x][a];
+     if(Math.abs(ss[a])>=2&&(ss[a]>0)!==f){ok=false;break}
+     l+=(f?ss[a]:-ss[a])+(f?0:.01);
+    }
+    if(ok){const score=3*tags[x]+l;if(score>best){best=score;index=x}}
+   }
+   reachable.add(index);dist[index]+=w;
+   for(let j=0;j<rest.length;j++)branches[j][chosen[j]][index]+=w;
+   return;
+  }
+  for(let k=0;k<3;k++){chosen[i]=k;apply(rest[i],k,1);visit(i+1,w*weights[i][k]);apply(rest[i],k,-1)}
+ }
+ visit(0,1);
+ let nxt=-1,bestGain=-Infinity;
+ for(let i=0;i<rest.length;i++){
+  let loss=0;
+  for(const bucket of branches[i]){
+   const sum=bucket.reduce((a,b)=>a+b,0);
+   for(const v of bucket)if(v)loss-=v*Math.log(v/sum);
+  }
+  if(-loss>bestGain+1e-12){nxt=rest[i];bestGain=-loss}
+ }
+ const sorted=[...reachable].sort((a,b)=>dist[b]-dist[a]||a-b);
+ return {code:CODES[sorted[0]],alt:sorted.length>1?CODES[sorted[1]]:'',choices:sorted.length,next:nxt};
+}
+function startQuick(){
+ tab='quiz'; ph='done'; have=false;
+ quick={rows:[],stage:'main',next:0,bonus:[],continued:false,pred:null,sent:false};
+ track('start');track('q','quick0');quickAsk();
+}
+function quickMove(){
+ const q=quick, n=q.rows.length;
+ if(q.continued){
+  const already=new Set(q.rows.map(r=>r[0]));
+  q.next=Q.findIndex((_,i)=>!already.has(i));
+  if(q.next<0){q.pred=quickAnalysis(q.rows);if(q.previous?.code===q.pred.code){q.bonus=q.previous.bonus;quickResult();return}q.stage='bonus';q.bonus=[]}
+ }else if(n<QUICK_CORE){q.next=n;}
+ else{
+  q.pred=quickAnalysis(q.rows);
+  if(!q.pred.alt||n>=QUICK_CAP){q.stage='bonus';q.bonus=[]}
+  else q.next=q.pred.next;
+ }
+}
+function quickAsk(){
+ const q=quick,n=q.rows.length,b=q.stage==='bonus', cap=q.continued?26:20;
+ const title=b?TQ[q.pred.code][q.bonus.length]:Q[q.next][0];
+ const options=b?['经常','偶尔','几乎不']:Q[q.next].slice(1,4);
+ const step=b?'最后两题 · '+(q.bonus.length+1)+' / 2':(q.continued?'继续精测':n>=QUICK_CORE?'再确认一下':'球格快测')+' · 第 '+(n+1)+' 题';
+ const detail=b?(q.pred.alt?'这两题测当前首选球格的特质强度；候选会一起保留。':'这两题只看特质强度，不是测球技。'):(q.continued?'还剩 '+(N-n)+' 道主测题':'最多 '+cap+' 题'+(n>=QUICK_CORE?' · 马上出结果':''));
+ const pct=b?(88+q.bonus.length*6):Math.min(85,n/(cap-2)*85);
+ app.innerHTML=tabs()+`<div class="prog"><i style="width:${pct}%"></i></div><div class="card"><div class="qn"><b>${step}</b></div><p class="sub" style="margin:2px 0 8px">${detail}</p><h2 style="font-size:19px;margin:6px 0 4px">${title}</h2>${options.map((s,i)=>`<button class="opt" onclick="quickPick(${i})"><i>${'ABC'[i]}</i>${s}</button>`).join('')}${n>0||b?'<button class="back" onclick="quickBack()">‹ 上一题</button>':''}</div>`;
+}
+function quickPick(k){
+ const q=quick;if(q.stage==='bonus'){
+  q.bonus.push(k);if(q.bonus.length===2){quickResult();return}
+ }else if(q.stage==='main'){
+  q.rows.push([q.next,k]);quickMove();if(q.stage==='result')return;
+ }else return;
+ quickAsk();
+}
+function quickBack(){
+ const q=quick; if(q.stage==='bonus'&&q.bonus.length)q.bonus.pop();
+ else{
+  const last=q.rows.pop();if(!last)return;
+  q.stage='main';q.next=last[0];q.pred=null;q.bonus=[];
+ }
+ quickAsk();
+}
+function quickContinue(){
+ if(!quick||quick.stage!=='result')return;
+ quick.previous={code:quick.pred.code,bonus:quick.bonus.slice()};quick.continued=true;quick.stage='main';quick.bonus=[];quickMove();if(quick.stage!=='result')quickAsk();
+}
+function quickResult(){
+ const q=quick;q.stage='result';
+ const {code:c,alt}=q.pred, d=4-(q.bonus[0]+q.bonus[1])/2;
+ if(!q.sent){track('q','quickend');track('finish',alt?'':c);q.sent=true}
+ if(!alt){
+  sc=[0,0,0,0];sgv={};hits={};for(const [i,k] of q.rows)addAns(i,k);
+  qi=q.rows.length;code=c;deg=d;have=true;vw='mine';me=c.split('');
+  sv(c,d);history.replaceState(null,'','#'+c+'-'+Math.round(d*10));result(c);return;
+ }
+ const a=TY[c],b=TY[alt];
+ app.innerHTML=tabs()+`<div class="card hero">${COURT}<div class="sub">已完成 ${q.rows.length+2} 题 · 快测结果</div><h1 style="margin-top:12px">你更像这两种球格</h1><p class="sub">这是最接近的两个候选，暂时不硬判。</p></div>
+ <div class="card"><h2>更偏向</h2><div class="li">${ic(c,48)}<div><b>${a[1]} · ${c}</b><div class="sub">${a[2]}</div><div class="sub">特质强度 ${d.toFixed(1)}（不是球技）</div></div></div>
+ <h2 style="margin-top:15px">也有点像</h2><div class="li">${ic(alt,48)}<div><b>${b[1]} · ${alt}</b><div class="sub">${b[2]}</div></div></div>
+ <div class="warn tip" style="margin-top:12px"><b>下次约球先问</b>　${a[4]}</div></div>
+ <button class="btn" onclick="quickContinue()">想分清？继续做完整版</button><p class="sub" style="text-align:center">主测不重答；如果球格变了，再补它的两道强度题。</p><button class="btn ghost" onclick="go('quiz')">回首页</button>`;
+ scrollTo(0,0);
+}
+
 const hp=location.hash.slice(1).toUpperCase().split('-'),h=hp[0];
 if(TY[h]){me=h.split('');deg=Math.min(4,Math.max(2,(+hp[1]||30)/10));vw='friend';result(h)}else home();
 track('view',TY[h]?'link':'');
